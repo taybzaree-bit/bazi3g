@@ -1,0 +1,790 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>تعقیب طیب - طیب زارعی</title>
+    <link href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.0.3/Vazirmatn-font-face.css" rel="stylesheet" type="text/css" />
+    <style>
+        :root {
+            --primary: #ec4899; 
+            --danger: #ef4444;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Vazirmatn', sans-serif;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+            touch-action: none;
+        }
+
+        body {
+            background: #0f172a;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            overflow: hidden;
+            color: white;
+        }
+
+        #game-container {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            max-width: 600px;
+            max-height: 800px;
+            background: #87CEEB;
+            box-shadow: 0 0 50px rgba(0,0,0,0.5);
+            overflow: hidden;
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+
+        /* --- رابط کاربری --- */
+        #ui-layer {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            pointer-events: none;
+        }
+
+        .overlay {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(15, 23, 42, 0.85);
+            backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            pointer-events: auto; transition: opacity 0.3s ease; z-index: 20;
+        }
+
+        .hidden { opacity: 0; visibility: hidden; pointer-events: none; }
+
+        .title {
+            font-size: 3rem; font-weight: bold; margin-bottom: 10px;
+            background: linear-gradient(to right, #f472b6, #60a5fa);
+            -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+            text-shadow: 0 4px 15px rgba(244, 114, 182, 0.3);
+            text-align: center;
+        }
+
+        .designer {
+            font-size: 1.1rem; color: #94a3b8; margin-bottom: 30px;
+        }
+        .designer span {
+            color: #fbbf24; font-weight: bold; background: rgba(251, 191, 36, 0.1);
+            padding: 4px 12px; border-radius: 8px; border: 1px solid rgba(251, 191, 36, 0.3);
+        }
+
+        .instructions {
+            color: #cbd5e1; text-align: center; margin-bottom: 30px;
+            line-height: 1.8; font-size: 1.1rem; padding: 0 20px;
+        }
+
+        .btn {
+            padding: 15px 60px; font-size: 1.3rem; font-weight: bold; color: white;
+            background: var(--primary); border: none; border-radius: 50px; cursor: pointer;
+            box-shadow: 0 10px 25px rgba(236, 72, 153, 0.4); transition: transform 0.1s;
+        }
+        .btn:active { transform: scale(0.95); }
+
+        #score-board {
+            position: absolute; top: 20px; right: 20px;
+            display: flex; gap: 15px; z-index: 15;
+        }
+
+        .score-item {
+            background: rgba(255, 255, 255, 0.9); color: #0f172a;
+            padding: 8px 20px; border-radius: 20px; font-weight: bold; font-size: 1.2rem;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.1); display: flex; align-items: center; gap: 8px;
+        }
+        .coin-icon { color: #eab308; font-size: 1.4rem; }
+        .dist-icon { color: #3b82f6; font-size: 1.2rem; }
+
+        .game-over-title { font-size: 2.5rem; color: #ef4444; margin-bottom: 20px; font-weight: bold; }
+
+        .final-stats { display: flex; gap: 30px; margin-bottom: 40px; }
+        .stat-box {
+            display: flex; flex-direction: column; align-items: center;
+            background: rgba(255, 255, 255, 0.1); padding: 15px 30px;
+            border-radius: 20px; border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+        .stat-val { font-size: 2rem; font-weight: bold; color: #fbbf24; }
+        .stat-label { color: #94a3b8; margin-top: 5px; }
+    </style>
+</head>
+<body>
+
+    <div id="game-container">
+        <canvas id="gameCanvas"></canvas>
+        
+        <div id="score-board" style="display: none;">
+            <div class="score-item"><span class="coin-icon">🪙</span> <span id="coin-val">0</span></div>
+            <div class="score-item"><span class="dist-icon">🏃‍♀️</span> <span id="dist-val">0</span>m</div>
+        </div>
+
+        <div id="ui-layer">
+            <div class="overlay" id="start-screen">
+                <h1 class="title">تعقیب طیب</h1>
+                <div class="designer">طراح بازی: <span>طیب زارعی</span></div>
+                <p class="instructions">
+                    زهرا به دنبال طیب می‌دود!<br>
+                    برای پریدن از روی موانع و جمع کردن سکه‌ها، روی صفحه کلیک کن یا Space بزن.
+                </p>
+                <button type="button" class="btn" id="start-btn">شروع تعقیب</button>
+            </div>
+
+            <div class="overlay hidden" id="game-over-screen">
+                <h1 class="game-over-title" id="go-title">زهرا زمین خورد!</h1>
+                <div class="final-stats">
+                    <div class="stat-box">
+                        <span class="stat-val" id="final-coins">0</span>
+                        <span class="stat-label">سکه</span>
+                    </div>
+                    <div class="stat-box">
+                        <span class="stat-val" id="final-dist">0</span>
+                        <span class="stat-label">متر</span>
+                    </div>
+                </div>
+                <button type="button" class="btn" id="restart-btn">تلاش مجدد</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        window.onload = function() {
+            const canvas = document.getElementById('gameCanvas');
+            const ctx = canvas.getContext('2d');
+            const container = document.getElementById('game-container');
+            
+            const startScreen = document.getElementById('start-screen');
+            const gameOverScreen = document.getElementById('game-over-screen');
+            const goTitle = document.getElementById('go-title');
+            const startBtn = document.getElementById('start-btn');
+            const restartBtn = document.getElementById('restart-btn');
+            
+            const scoreBoard = document.getElementById('score-board');
+            const coinValEl = document.getElementById('coin-val');
+            const distValEl = document.getElementById('dist-val');
+            const finalCoinsEl = document.getElementById('final-coins');
+            const finalDistEl = document.getElementById('final-dist');
+
+            let canvasWidth, canvasHeight, groundY;
+            let gameLoopId;
+            
+            // وضعیت‌های بازی: 'START', 'PLAYING', 'RESCUING', 'GAMEOVER'
+            let gameState = 'START';
+            
+            let scoreCoins = 0;
+            let scoreDistance = 0;
+            let gameSpeed = 7; 
+            let frameCount = 0;
+            let lastTime = 0;
+            let spawnRate = 100; 
+            
+            let obstacles = [];
+            let coins = [];
+            let clouds = [];
+            let particles = [];
+            let textPopups = []; 
+
+            // --- شخصیت زهرا ---
+            const zahra = {
+                x: 100, y: 0, width: 40, height: 70,
+                velocityY: 0, gravity: 0.9, jumpForce: -16,
+                isJumping: false, runFrame: 0,
+                fallAngle: 0 // برای انیمیشن زمین خوردن
+            };
+
+            // --- شخصیت طیب ---
+            const tayeb = {
+                x: 220, y: 0, width: 40, height: 70,
+                runFrame: 0, bobY: 0,
+                isReturning: false // آیا در حال برگشت به سمت زهرا است؟
+            };
+
+            // متغیرهای مربوط به نجات زهرا
+            let rescueTimer = 0;
+            let heartParticles = [];
+
+            function resizeCanvas() {
+                canvasWidth = container.clientWidth;
+                canvasHeight = container.clientHeight;
+                canvas.width = canvasWidth;
+                canvas.height = canvasHeight;
+                groundY = canvasHeight - 80; 
+                zahra.y = groundY - zahra.height;
+                tayeb.y = groundY - tayeb.height;
+                
+                if (!gameLoopId) drawScene();
+            }
+            window.addEventListener('resize', resizeCanvas);
+            resizeCanvas();
+
+            for(let i=0; i<5; i++) {
+                clouds.push({
+                    x: Math.random() * canvasWidth,
+                    y: Math.random() * (canvasHeight / 2),
+                    scale: 0.5 + Math.random() * 0.5,
+                    speed: 0.5 + Math.random() * 1
+                });
+            }
+
+            // --- کنترل‌ها ---
+            function jump() {
+                if (gameState !== 'PLAYING' || zahra.isJumping) return;
+                zahra.velocityY = zahra.jumpForce;
+                zahra.isJumping = true;
+                
+                textPopups.push({
+                    text: "طبیب!", x: zahra.x, y: zahra.y - 20,
+                    alpha: 1, vy: -1.5, color: '#ec4899'
+                });
+
+                for(let i=0; i<5; i++) {
+                    particles.push({
+                        x: zahra.x + zahra.width/2, y: zahra.y + zahra.height,
+                        vx: (Math.random() - 0.5) * 5, vy: Math.random() * -3,
+                        life: 1, color: '#ec4899'
+                    });
+                }
+            }
+
+            document.addEventListener('keydown', (e) => {
+                if (e.code === 'Space' || e.code === 'ArrowUp') {
+                    e.preventDefault(); jump();
+                }
+            });
+            canvas.addEventListener('pointerdown', jump);
+
+            // --- منطق بازی ---
+            function resetGame() {
+                scoreCoins = 0;
+                scoreDistance = 0;
+                gameSpeed = 7;
+                frameCount = 0;
+                spawnRate = 110;
+                obstacles = [];
+                coins = [];
+                particles = [];
+                textPopups = [];
+                heartParticles = [];
+                
+                zahra.y = groundY - zahra.height;
+                zahra.velocityY = 0;
+                zahra.isJumping = false;
+                zahra.fallAngle = 0;
+                
+                tayeb.x = 220;
+                tayeb.isReturning = false;
+                
+                lastTime = 0;
+                rescueTimer = 0;
+                
+                coinValEl.innerText = "0";
+                distValEl.innerText = "0";
+                
+                startScreen.classList.add('hidden');
+                gameOverScreen.classList.add('hidden');
+                scoreBoard.style.display = 'flex';
+                
+                gameState = 'PLAYING';
+                if (gameLoopId) cancelAnimationFrame(gameLoopId);
+                gameLoopId = requestAnimationFrame(gameLoop);
+            }
+
+            function spawnEntity() {
+                const isCoin = Math.random() > 0.6; 
+                
+                if (isCoin) {
+                    coins.push({
+                        x: canvasWidth + 50,
+                        y: groundY - zahra.height - 10 - (Math.random() * 80),
+                        radius: 12, rotation: 0, speed: gameSpeed
+                    });
+                } else {
+                    const isPerson = Math.random() > 0.5;
+                    const width = isPerson ? 30 : 40;
+                    const height = isPerson ? 60 : 40;
+                    
+                    obstacles.push({
+                        x: canvasWidth + 50, y: groundY - height,
+                        width: width, height: height,
+                        type: isPerson ? 'person' : 'rock',
+                        speed: gameSpeed,
+                        color: isPerson ? ['#f87171', '#fbbf24', '#60a5fa'][Math.floor(Math.random()*3)] : '#64748b',
+                        frame: 0
+                    });
+                }
+            }
+
+            function startRescueSequence() {
+                gameState = 'RESCUING';
+                // زهرا زمین می‌خورد
+                zahra.fallAngle = -Math.PI / 2; 
+                tayeb.isReturning = true;
+                rescueTimer = 0;
+                
+                // یک پیام از طرف طیب
+                textPopups.push({
+                    text: "زهرا! نگران نباش، دارم میام!", x: tayeb.x, y: tayeb.y - 30,
+                    alpha: 1, vy: -1, color: '#3b82f6', duration: 150
+                });
+
+                // لرزش دوربین
+                container.style.animation = 'shake 0.5s';
+                setTimeout(() => container.style.animation = '', 500);
+            }
+
+            function update(progress) {
+                if (gameState === 'START' || gameState === 'GAMEOVER') return;
+
+                // اگر در حال نجات دادن است
+                if (gameState === 'RESCUING') {
+                    rescueTimer += progress;
+                    
+                    // طیب به سمت زهرا برمی‌گردد
+                    if (tayeb.isReturning) {
+                        tayeb.x -= 4 * progress; // سرعت برگشت طیب
+                        tayeb.runFrame += 0.3 * progress;
+
+                        // اگر طیب به زهرا رسید
+                        if (tayeb.x <= zahra.x + 30) {
+                            tayeb.isReturning = false;
+                            // افکت قلب و پیام نهایی
+                            if (rescueTimer < 150) { // فقط یک بار اجرا شود
+                                textPopups.push({
+                                    text: "بلند شو زهرا! ❤️", x: tayeb.x + 20, y: tayeb.y - 40,
+                                    alpha: 1, vy: -0.5, color: '#ef4444', duration: 200
+                                });
+                                for(let i=0; i<15; i++) {
+                                    heartParticles.push({
+                                        x: tayeb.x + 20, y: tayeb.y - 10,
+                                        vx: (Math.random() - 0.5) * 4,
+                                        vy: Math.random() * -3 - 1,
+                                        life: 1
+                                    });
+                                }
+                            }
+                        }
+                    }
+
+                    // پس از گذشت زمان کافی، صفحه باخت را نشان بده
+                    if (rescueTimer > 180) { // حدود 3 ثانیه
+                        gameState = 'GAMEOVER';
+                        scoreBoard.style.display = 'none';
+                        gameOverScreen.classList.remove('hidden');
+                        goTitle.innerText = "طبیب به کمک زهرا آمد!";
+                        finalCoinsEl.innerText = scoreCoins;
+                        finalDistEl.innerText = Math.floor(scoreDistance);
+                    }
+                    
+                    // آپدیت ذرات و متن‌ها حتی در حالت توقف
+                    updateParticlesAndText(progress);
+                    return;
+                }
+
+                // --- حالت عادی بازی (PLAYING) ---
+                zahra.y += zahra.velocityY;
+                zahra.velocityY += zahra.gravity;
+
+                if (zahra.y >= groundY - zahra.height) {
+                    zahra.y = groundY - zahra.height;
+                    zahra.velocityY = 0;
+                    zahra.isJumping = false;
+                }
+
+                if (!zahra.isJumping) zahra.runFrame += 0.2 * progress;
+                tayeb.runFrame += 0.25 * progress; 
+                tayeb.bobY = Math.sin(tayeb.runFrame * 2) * 3;
+
+                clouds.forEach(c => {
+                    c.x -= c.speed * progress;
+                    if (c.x < -100) c.x = canvasWidth + 100;
+                });
+
+                gameSpeed += 0.002 * progress;
+                if (spawnRate > 60) spawnRate -= 0.02 * progress;
+
+                frameCount += progress;
+                if (frameCount > spawnRate) {
+                    spawnEntity();
+                    frameCount = 0;
+                }
+
+                scoreDistance += 0.1 * gameSpeed * progress;
+                distValEl.innerText = Math.floor(scoreDistance);
+
+                for (let i = obstacles.length - 1; i >= 0; i--) {
+                    let obs = obstacles[i];
+                    obs.x -= gameSpeed * progress;
+                    obs.frame += 0.1 * progress;
+
+                    if (obs.x + obs.width < 0) {
+                        obstacles.splice(i, 1);
+                        continue;
+                    }
+
+                    // برخورد!
+                    if (
+                        zahra.x < obs.x + obs.width - 5 &&
+                        zahra.x + zahra.width - 5 > obs.x &&
+                        zahra.y < obs.y + obs.height &&
+                        zahra.y + zahra.height > obs.y
+                    ) {
+                        startRescueSequence();
+                        return;
+                    }
+                }
+
+                for (let i = coins.length - 1; i >= 0; i--) {
+                    let coin = coins[i];
+                    coin.x -= gameSpeed * progress;
+                    coin.rotation += 0.1 * progress;
+
+                    if (coin.x + coin.radius < 0) {
+                        coins.splice(i, 1);
+                        continue;
+                    }
+
+                    const dx = (zahra.x + zahra.width/2) - coin.x;
+                    const dy = (zahra.y + zahra.height/2) - coin.y;
+                    const dist = Math.sqrt(dx*dx + dy*dy);
+
+                    if (dist < coin.radius + 30) { 
+                        coins.splice(i, 1);
+                        scoreCoins++;
+                        coinValEl.innerText = scoreCoins;
+                        for(let j=0; j<8; j++) {
+                            particles.push({
+                                x: coin.x, y: coin.y,
+                                vx: (Math.random() - 0.5) * 8, vy: (Math.random() - 0.5) * 8,
+                                life: 1, color: '#fbbf24'
+                            });
+                        }
+                    }
+                }
+
+                updateParticlesAndText(progress);
+            }
+
+            function updateParticlesAndText(progress) {
+                for(let i=particles.length-1; i>=0; i--) {
+                    let p = particles[i];
+                    p.x += p.vx * progress;
+                    p.y += p.vy * progress;
+                    p.life -= 0.05 * progress;
+                    if(p.life <= 0) particles.splice(i,1);
+                }
+                
+                for(let i=heartParticles.length-1; i>=0; i--) {
+                    let p = heartParticles[i];
+                    p.x += p.vx * progress;
+                    p.y += p.vy * progress;
+                    p.life -= 0.02 * progress;
+                    if(p.life <= 0) heartParticles.splice(i,1);
+                }
+
+                for(let i=textPopups.length-1; i>=0; i--) {
+                    let txt = textPopups[i];
+                    txt.y += txt.vy * progress;
+                    txt.alpha -= 0.015 * progress;
+                    if(txt.alpha <= 0) textPopups.splice(i,1);
+                }
+            }
+
+            // --- توابع رسم ---
+            function drawBackground() {
+                let gradient = ctx.createLinearGradient(0, 0, 0, canvasHeight);
+                gradient.addColorStop(0, '#bae6fd');
+                gradient.addColorStop(1, '#e0f2fe');
+                ctx.fillStyle = gradient;
+                ctx.fillRect(0, 0, canvasWidth, canvasHeight);
+
+                ctx.fillStyle = 'rgba(255, 255, 255, 0.8)';
+                clouds.forEach(c => {
+                    ctx.beginPath();
+                    ctx.arc(c.x, c.y, 30 * c.scale, 0, Math.PI*2);
+                    ctx.arc(c.x + 30*c.scale, c.y - 10*c.scale, 40*c.scale, 0, Math.PI*2);
+                    ctx.arc(c.x + 60*c.scale, c.y, 30*c.scale, 0, Math.PI*2);
+                    ctx.fill();
+                });
+
+                ctx.fillStyle = '#86efac'; 
+                ctx.fillRect(0, groundY, canvasWidth, canvasHeight - groundY);
+                ctx.fillStyle = '#4ade80'; 
+                ctx.fillRect(0, groundY, canvasWidth, 5);
+                
+                ctx.fillStyle = 'rgba(0,0,0,0.1)';
+                let speedMultiplier = (gameState === 'RESCUING' || gameState === 'GAMEOVER') ? 0 : (gameSpeed/7);
+                let groundOffset = (performance.now() / 20 * speedMultiplier) % 40;
+                for(let i=-40; i<canvasWidth; i+=40) {
+                    ctx.fillRect(i + groundOffset, groundY + 20, 20, 4);
+                }
+            }
+
+            function drawZahra() {
+                ctx.save();
+                let cx = zahra.x + zahra.width / 2;
+                let cy = zahra.y + zahra.height / 2;
+
+                // چرخش زهرا اگر زمین خورده باشد
+                if (gameState === 'RESCUING' || gameState === 'GAMEOVER') {
+                    ctx.translate(cx, groundY - 10);
+                    ctx.rotate(zahra.fallAngle);
+                    ctx.translate(-cx, -(groundY - 10));
+                }
+
+                // سایه
+                ctx.fillStyle = 'rgba(0,0,0,0.2)';
+                ctx.beginPath(); ctx.ellipse(cx, groundY + 5, 20, 5, 0, 0, Math.PI*2); ctx.fill();
+
+                // موهای بلند
+                ctx.fillStyle = '#4a2e1b'; 
+                ctx.beginPath();
+                ctx.moveTo(cx + 5, cy - 20);
+                ctx.quadraticCurveTo(cx + 40, cy, cx + 20, cy + 30);
+                ctx.quadraticCurveTo(cx + 10, cy + 10, cx + 5, cy - 20);
+                ctx.fill();
+
+                // پاها
+                ctx.strokeStyle = '#fcd34d'; ctx.lineWidth = 6; ctx.lineCap = 'round';
+                let legOffset = Math.sin(zahra.runFrame) * 15;
+                if (zahra.isJumping) {
+                    ctx.beginPath(); ctx.moveTo(cx - 5, cy + 20); ctx.lineTo(cx - 15, cy + 35); ctx.stroke();
+                    ctx.beginPath(); ctx.moveTo(cx + 5, cy + 20); ctx.lineTo(cx + 15, cy + 35); ctx.stroke();
+                } else {
+                    ctx.beginPath(); ctx.moveTo(cx - 5, cy + 20); ctx.lineTo(cx - 5 + legOffset, cy + 35); ctx.stroke();
+                    ctx.beginPath(); ctx.moveTo(cx + 5, cy + 20); ctx.lineTo(cx + 5 - legOffset, cy + 35); ctx.stroke();
+                }
+
+                // لباس
+                ctx.fillStyle = '#ec4899';
+                ctx.beginPath(); ctx.moveTo(cx, cy - 10); ctx.lineTo(cx - 15, cy + 20); ctx.lineTo(cx + 15, cy + 20); ctx.fill();
+
+                // دست‌ها
+                ctx.strokeStyle = '#fcd34d'; ctx.lineWidth = 5;
+                let armOffset = Math.cos(zahra.runFrame) * 10;
+                if(zahra.isJumping) {
+                    ctx.beginPath(); ctx.moveTo(cx - 10, cy - 5); ctx.lineTo(cx - 20, cy - 15); ctx.stroke();
+                    ctx.beginPath(); ctx.moveTo(cx + 10, cy - 5); ctx.lineTo(cx + 20, cy - 15); ctx.stroke();
+                } else {
+                    ctx.beginPath(); ctx.moveTo(cx - 10, cy - 5); ctx.lineTo(cx - 15 - armOffset, cy + 5); ctx.stroke();
+                    ctx.beginPath(); ctx.moveTo(cx + 10, cy - 5); ctx.lineTo(cx + 15 + armOffset, cy + 5); ctx.stroke();
+                }
+
+                // سر
+                ctx.fillStyle = '#fcd34d';
+                ctx.beginPath(); ctx.arc(cx, cy - 20, 15, 0, Math.PI*2); ctx.fill();
+
+                // موی جلو
+                ctx.fillStyle = '#4a2e1b';
+                ctx.beginPath(); ctx.arc(cx, cy - 20, 15, Math.PI, Math.PI*2); ctx.fill();
+                ctx.fillRect(cx - 15, cy - 20, 30, 5);
+
+                // چشم‌ها (اگر زمین خورده، چشمانش بسته یا گیج باشد)
+                ctx.fillStyle = '#000';
+                if (gameState === 'RESCUING') {
+                    // چشم‌های ضربدری (گیج)
+                    ctx.lineWidth = 2;
+                    ctx.beginPath(); ctx.moveTo(cx - 7, cy - 22); ctx.lineTo(cx - 3, cy - 18); ctx.stroke();
+                    ctx.beginPath(); ctx.moveTo(cx - 3, cy - 22); ctx.lineTo(cx - 7, cy - 18); ctx.stroke();
+                    ctx.beginPath(); ctx.moveTo(cx + 3, cy - 22); ctx.lineTo(cx + 7, cy - 18); ctx.stroke();
+                    ctx.beginPath(); ctx.moveTo(cx + 7, cy - 22); ctx.lineTo(cx + 3, cy - 18); ctx.stroke();
+                } else {
+                    ctx.beginPath(); ctx.arc(cx - 5, cy - 20, 2, 0, Math.PI*2); ctx.fill();
+                    ctx.beginPath(); ctx.arc(cx + 5, cy - 20, 2, 0, Math.PI*2); ctx.fill();
+                }
+
+                ctx.restore();
+            }
+
+            function drawTayeb() {
+                ctx.save();
+                let cx = tayeb.x + tayeb.width / 2;
+                let cy = tayeb.y + tayeb.height / 2 + tayeb.bobY;
+
+                // اگر طیب برمی‌گردد، باید به سمت چپ نگاه کند
+                if (tayeb.isReturning || gameState === 'RESCUING') {
+                    ctx.translate(cx, cy);
+                    ctx.scale(-1, 1); // آینه‌ای کردن
+                    ctx.translate(-cx, -cy);
+                }
+
+                // سایه
+                ctx.fillStyle = 'rgba(0,0,0,0.2)';
+                ctx.beginPath(); ctx.ellipse(cx, groundY + 5, 20, 5, 0, 0, Math.PI*2); ctx.fill();
+
+                // پاها
+                ctx.strokeStyle = '#fcd34d'; ctx.lineWidth = 6; ctx.lineCap = 'round';
+                let legOffset = Math.sin(tayeb.runFrame) * 15;
+                ctx.beginPath(); ctx.moveTo(cx - 5, cy + 20); ctx.lineTo(cx - 5 + legOffset, cy + 35); ctx.stroke();
+                ctx.beginPath(); ctx.moveTo(cx + 5, cy + 20); ctx.lineTo(cx + 5 - legOffset, cy + 35); ctx.stroke();
+
+                // لباس
+                ctx.fillStyle = '#3b82f6';
+                ctx.beginPath(); ctx.moveTo(cx, cy - 10); ctx.lineTo(cx - 15, cy + 20); ctx.lineTo(cx + 15, cy + 20); ctx.fill();
+
+                // دست‌ها
+                ctx.strokeStyle = '#fcd34d'; ctx.lineWidth = 5;
+                let armOffset = Math.cos(tayeb.runFrame) * 10;
+                ctx.beginPath(); ctx.moveTo(cx - 10, cy - 5); ctx.lineTo(cx - 15 - armOffset, cy + 5); ctx.stroke();
+                ctx.beginPath(); ctx.moveTo(cx + 10, cy - 5); ctx.lineTo(cx + 15 + armOffset, cy + 5); ctx.stroke();
+
+                // سر
+                ctx.fillStyle = '#fcd34d';
+                ctx.beginPath(); ctx.arc(cx, cy - 20, 15, 0, Math.PI*2); ctx.fill();
+
+                // موی پسرانه
+                ctx.fillStyle = '#1e293b';
+                ctx.beginPath(); ctx.arc(cx, cy - 20, 15, Math.PI, Math.PI*2); ctx.fill();
+                ctx.fillRect(cx - 15, cy - 25, 30, 5);
+
+                // چشم‌ها
+                ctx.fillStyle = '#000';
+                ctx.beginPath(); ctx.arc(cx - 5, cy - 20, 2, 0, Math.PI*2); ctx.fill();
+                ctx.beginPath(); ctx.arc(cx + 5, cy - 20, 2, 0, Math.PI*2); ctx.fill();
+
+                ctx.restore();
+            }
+
+            function drawObstacles() {
+                obstacles.forEach(obs => {
+                    if (obs.type === 'rock') {
+                        ctx.fillStyle = '#94a3b8';
+                        ctx.beginPath(); ctx.roundRect(obs.x, obs.y, obs.width, obs.height, 8); ctx.fill();
+                        ctx.fillStyle = '#64748b';
+                        ctx.beginPath(); ctx.arc(obs.x + obs.width/2, obs.y + obs.height/2, obs.width/3, 0, Math.PI*2); ctx.fill();
+                    } else {
+                        ctx.save();
+                        let cx = obs.x + obs.width/2;
+                        let cy = obs.y + obs.height/2;
+                        
+                        ctx.strokeStyle = '#334155'; ctx.lineWidth = 4;
+                        let legOffset = Math.sin(obs.frame * 2) * 8;
+                        ctx.beginPath(); ctx.moveTo(cx, cy+10); ctx.lineTo(cx-5 + legOffset, cy+25); ctx.stroke();
+                        ctx.beginPath(); ctx.moveTo(cx, cy+10); ctx.lineTo(cx+5 - legOffset, cy+25); ctx.stroke();
+
+                        ctx.fillStyle = obs.color;
+                        ctx.fillRect(cx-10, cy-10, 20, 25);
+
+                        ctx.fillStyle = '#cbd5e1';
+                        ctx.beginPath(); ctx.arc(cx, cy-20, 10, 0, Math.PI*2); ctx.fill();
+                        
+                        ctx.restore();
+                    }
+                });
+            }
+
+            function drawCoins() {
+                coins.forEach(coin => {
+                    ctx.save();
+                    ctx.translate(coin.x, coin.y);
+                    ctx.scale(Math.cos(coin.rotation), 1);
+                    
+                    ctx.fillStyle = '#fbbf24';
+                    ctx.beginPath(); ctx.arc(0, 0, coin.radius, 0, Math.PI*2); ctx.fill();
+                    
+                    ctx.fillStyle = '#f59e0b';
+                    ctx.beginPath(); ctx.arc(0, 0, coin.radius * 0.7, 0, Math.PI*2); ctx.fill();
+                    
+                    ctx.restore();
+                });
+            }
+
+            function drawParticles() {
+                particles.forEach(p => {
+                    ctx.globalAlpha = p.life;
+                    ctx.fillStyle = p.color || '#ec4899';
+                    ctx.beginPath(); ctx.arc(p.x, p.y, 4, 0, Math.PI*2); ctx.fill();
+                });
+                
+                // ذرات قلب
+                heartParticles.forEach(p => {
+                    ctx.globalAlpha = p.life;
+                    ctx.fillStyle = '#ef4444';
+                    ctx.font = "16px Arial";
+                    ctx.fillText("❤️", p.x, p.y);
+                });
+                
+                ctx.globalAlpha = 1;
+            }
+
+            function drawTextPopups() {
+                textPopups.forEach(txt => {
+                    ctx.globalAlpha = txt.alpha;
+                    ctx.fillStyle = txt.color || '#ec4899'; 
+                    ctx.font = 'bold 20px Vazirmatn';
+                    ctx.textAlign = 'center';
+                    
+                    ctx.strokeStyle = 'white';
+                    ctx.lineWidth = 3;
+                    ctx.strokeText(txt.text, txt.x, txt.y);
+                    ctx.fillText(txt.text, txt.x, txt.y);
+                });
+                ctx.globalAlpha = 1;
+                ctx.textAlign = 'right'; 
+            }
+
+            function drawScene() {
+                drawBackground();
+                drawCoins();
+                drawObstacles();
+                
+                // اول طیب رسم شود تا اگر پشت زهرا بود، زهرا روی او بیفتد
+                drawTayeb();
+                drawZahra();
+                
+                drawParticles();
+                drawTextPopups();
+            }
+
+            function gameLoop(timestamp) {
+                if (gameState === 'START' || gameState === 'GAMEOVER') {
+                     // هنوز باید درخواست انیمیشن بدهیم تا در پس‌زمینه رندر شود
+                     // اما فقط اگر وضعیت تغییر نکرده باشد
+                     if (gameState === 'START') drawScene();
+                     gameLoopId = requestAnimationFrame(gameLoop);
+                     return;
+                }
+                
+                if (lastTime === 0) lastTime = timestamp;
+                let progress = (timestamp - lastTime) / 16.66;
+                lastTime = timestamp;
+                if (progress > 3) progress = 3;
+
+                update(progress);
+                drawScene();
+
+                gameLoopId = requestAnimationFrame(gameLoop);
+            }
+
+            if (!CanvasRenderingContext2D.prototype.roundRect) {
+                CanvasRenderingContext2D.prototype.roundRect = function(x, y, w, h, r) {
+                    if (w < 2 * r) r = w / 2;
+                    if (h < 2 * r) r = h / 2;
+                    this.beginPath();
+                    this.moveTo(x+r, y);
+                    this.arcTo(x+w, y,   x+w, y+h, r);
+                    this.arcTo(x+w, y+h, x,   y+h, r);
+                    this.arcTo(x,   y+h, x,   y,   r);
+                    this.arcTo(x,   y,   x+w, y,   r);
+                    this.closePath();
+                    return this;
+                }
+            }
+
+            startBtn.addEventListener('click', resetGame);
+            restartBtn.addEventListener('click', resetGame);
+            drawScene();
+        };
+    </script>
+</body>
+  </html>
